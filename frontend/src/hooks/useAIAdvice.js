@@ -24,7 +24,7 @@ export function useAIAdvice(result) {
       error: null,
     });
 
-    fetch(`${import.meta.env.VITE_API_BASE_URL || "http://localhost:3001"}/api/advise`, {
+    fetch(`${import.meta.env.VITE_API_BASE_URL || ""}/api/advise`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",

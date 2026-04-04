@@ -9,10 +9,21 @@ import apiRouter from "./routes/api.js";
 
 export function createApp() {
   const app = express();
+  const allowedOrigins = env.frontendOrigin
+    .split(",")
+    .map((origin) => origin.trim())
+    .filter(Boolean);
 
   app.use(
     cors({
-      origin: env.frontendOrigin,
+      origin(origin, callback) {
+        if (!origin || allowedOrigins.length === 0 || allowedOrigins.includes(origin)) {
+          callback(null, true);
+          return;
+        }
+
+        callback(new Error("Origin not allowed by CORS"));
+      },
     }),
   );
   app.use(helmet());
@@ -37,4 +48,3 @@ export function createApp() {
 
   return app;
 }
-

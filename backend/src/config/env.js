@@ -7,6 +7,5 @@ export const env = {
   nrelApiKey: process.env.NREL_API_KEY || "",
   anthropicApiKey: process.env.ANTHROPIC_API_KEY || "",
   anthropicModel: process.env.ANTHROPIC_MODEL || "claude-sonnet-4-20250514",
-  frontendOrigin: process.env.FRONTEND_ORIGIN || "http://localhost:5173",
+  frontendOrigin: process.env.FRONTEND_ORIGIN || "",
 };
-
