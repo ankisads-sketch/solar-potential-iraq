@@ -32,7 +32,15 @@ export const calculateValidators = [
   body("degradationPct").optional().isFloat({ min: 0, max: 5 }).withMessage("Degradation must be valid."),
 ];
 
-export const adviceValidators = [
+export const briefVerdictValidators = [
   body("result").isObject().withMessage("Result payload is required."),
+];
+
+export const analysisValidators = [
+  body("result").isObject().withMessage("Result payload is required."),
+  body("initialAnalysis").optional().isString().withMessage("Initial analysis must be text."),
+  body("userQuestion").optional().isString().withMessage("User question must be text."),
+  body("conversationId").optional().isString().withMessage("Conversation id must be text."),
+  body("conversationContext").optional().isArray().withMessage("Conversation context must be an array."),
 ];
 

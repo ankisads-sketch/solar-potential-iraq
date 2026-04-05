@@ -4,10 +4,11 @@ import { asyncHandler } from "../utils/asyncHandler.js";
 import { calcROI } from "../utils/roiCalc.js";
 import { geocodeAddress } from "../services/geocodeService.js";
 import { fetchSolarEstimate } from "../services/pvWattsService.js";
-import { streamAdvice } from "../services/adviceService.js";
+import { getBriefVerdict, getDetailedAnalysis } from "../services/adviceService.js";
 import { validateRequest } from "../middleware/validateRequest.js";
 import {
-  adviceValidators,
+  analysisValidators,
+  briefVerdictValidators,
   calculateValidators,
   geocodeValidators,
   solarValidators,
@@ -113,34 +114,30 @@ router.post(
 );
 
 router.post(
-  "/advise",
-  adviceValidators,
+  "/ai/brief-verdict",
+  briefVerdictValidators,
   validateRequest,
   asyncHandler(async (req, res) => {
-    res.setHeader("Content-Type", "text/event-stream");
-    res.setHeader("Cache-Control", "no-cache");
-    res.setHeader("Connection", "keep-alive");
-    res.flushHeaders?.();
+    const verdict = await getBriefVerdict(req.body.result);
 
-    const sendEvent = (event, data) => {
-      res.write(`event: ${event}\n`);
-      res.write(`data: ${JSON.stringify(data)}\n\n`);
-    };
+    res.json(verdict);
+  }),
+);
 
-    try {
-      await streamAdvice({
-        result: req.body.result,
-        onComplete: (text) => sendEvent("complete", { text }),
-        onDone: () => sendEvent("done", { ok: true }),
-      });
-    } catch (error) {
-      sendEvent("error", {
-        message: error.message,
-        code: error.code || "AI_ADVICE_ERROR",
-      });
-    } finally {
-      res.end();
-    }
+router.post(
+  "/ai/analysis",
+  analysisValidators,
+  validateRequest,
+  asyncHandler(async (req, res) => {
+    const analysis = await getDetailedAnalysis({
+      result: req.body.result,
+      initialAnalysis: req.body.initialAnalysis,
+      userQuestion: req.body.userQuestion,
+      conversationContext: req.body.conversationContext,
+      conversationId: req.body.conversationId,
+    });
+
+    res.json(analysis);
   }),
 );
 

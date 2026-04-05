@@ -49,7 +49,10 @@ export default function App() {
           result={data}
           currency={currency}
           aiState={aiState}
+          onRequestAI={aiState.requestAdvice}
           onRetryAI={aiState.retry}
+          onAskAI={aiState.askFollowUp}
+          onClearAI={aiState.clearConversation}
           onPrint={handlePrint}
           aiEnabled={aiEnabled}
         />

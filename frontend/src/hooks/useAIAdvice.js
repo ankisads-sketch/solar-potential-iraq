@@ -1,145 +1,242 @@
 import { useEffect, useRef, useState } from "react";
 
+import { apiClient } from "../utils/api";
+
 const INITIAL_STATE = {
+  verdict: null,
+  verdictReason: "",
+  confidenceData: null,
+  verdictLoading: false,
+  verdictError: null,
   advice: "",
   isStreaming: false,
   error: null,
+  hasRequested: false,
+  conversationId: null,
+  messages: [],
+  currentMessage: null,
+  suggestedFollowUps: [],
 };
 
 export function useAIAdvice(result) {
   const [state, setState] = useState(INITIAL_STATE);
-  const [retryIndex, setRetryIndex] = useState(0);
-  const typingTimerRef = useRef(null);
+  const activeRequestRef = useRef(0);
 
   useEffect(() => {
-    if (!result) {
-      setState(INITIAL_STATE);
-      return undefined;
-    }
+    activeRequestRef.current += 1;
+    setState(INITIAL_STATE);
+  }, [result]);
 
-    const controller = new AbortController();
+  const requestBriefVerdict = async (requestId) => {
+    setState((current) => ({
+      ...current,
+      verdictLoading: true,
+      verdictError: null,
+    }));
 
-    setState({
-      advice: "",
-      isStreaming: true,
-      error: null,
-    });
+    try {
+      const response = await apiClient.post("/api/ai/brief-verdict", { result });
 
-    const stopTyping = () => {
-      if (typingTimerRef.current) {
-        clearInterval(typingTimerRef.current);
-        typingTimerRef.current = null;
+      if (activeRequestRef.current !== requestId) {
+        return;
       }
-    };
 
-    const typeAdvice = (fullText) => {
-      stopTyping();
-
-      let index = 0;
       setState((current) => ({
         ...current,
-        advice: "",
-        isStreaming: true,
+        verdict: response.data.verdict || null,
+        verdictReason: response.data.reason || "",
+        confidenceData: response.data.confidence || null,
+        verdictLoading: false,
+        verdictError: null,
       }));
+    } catch (error) {
+      if (activeRequestRef.current !== requestId) {
+        return;
+      }
 
-      typingTimerRef.current = setInterval(() => {
-        index += 2;
+      const status = error.response?.status;
+      const message =
+        status === 429
+          ? "عدد الطلبات كبير حاليا، حاول بعد قليل."
+          : error.code === "ECONNABORTED"
+            ? "انتهت مهلة الاتصال، حاول مرة أخرى."
+            : error.response?.data?.error || "تعذر توليد التوصية المختصرة حاليا.";
 
-        setState((current) => ({
+      setState((current) => ({
+        ...current,
+        verdict: null,
+        verdictReason: "",
+        confidenceData: null,
+        verdictLoading: false,
+        verdictError: message,
+      }));
+    }
+  };
+
+  const requestDetailedAnalysis = async ({ requestId, userQuestion = "", baseState, resetConversation = false }) => {
+    const timestamp = Date.now();
+    const userMessage = userQuestion
+      ? {
+          role: "user",
+          content: userQuestion,
+          timestamp,
+        }
+      : null;
+
+    setState((current) => {
+      const nextMessages = resetConversation
+        ? userMessage
+          ? [userMessage]
+          : []
+        : userMessage
+          ? [...current.messages, userMessage]
+          : current.messages;
+
+      return {
+        ...current,
+        advice: resetConversation ? "" : current.advice,
+        error: null,
+        isStreaming: true,
+        currentMessage: {
+          role: "assistant",
+          content: "",
+          timestamp: Date.now(),
+        },
+        messages: nextMessages,
+        suggestedFollowUps: resetConversation ? [] : current.suggestedFollowUps,
+      };
+    });
+
+    try {
+      const payload = {
+        result,
+        initialAnalysis: baseState?.advice || "",
+        userQuestion,
+        conversationContext: resetConversation ? [] : baseState?.messages || [],
+      };
+
+      if (!resetConversation && baseState?.conversationId) {
+        payload.conversationId = baseState.conversationId;
+      }
+
+      const response = await apiClient.post("/api/ai/analysis", payload);
+
+      if (activeRequestRef.current !== requestId) {
+        return;
+      }
+
+      setState((current) => {
+        const assistantMessage = {
+          role: "assistant",
+          content: response.data.response,
+          timestamp: Date.now(),
+        };
+
+        const nextMessages = resetConversation
+          ? [assistantMessage]
+          : [...current.messages, assistantMessage];
+
+        return {
           ...current,
-          advice: fullText.slice(0, index),
-          isStreaming: index < fullText.length,
-        }));
-
-        if (index >= fullText.length) {
-          stopTyping();
-        }
-      }, 12);
-    };
-
-    fetch(`${import.meta.env.VITE_API_BASE_URL || ""}/api/advise`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({ result }),
-      signal: controller.signal,
-    })
-      .then(async (response) => {
-        if (!response.ok || !response.body) {
-          throw new Error("AI advice is unavailable right now.");
-        }
-
-        const reader = response.body.getReader();
-        const decoder = new TextDecoder();
-        let buffer = "";
-
-        while (true) {
-          const { done, value } = await reader.read();
-          if (done) {
-            break;
-          }
-
-          buffer += decoder.decode(value, { stream: true });
-          const events = buffer.split("\n\n");
-          buffer = events.pop() || "";
-
-          for (const eventBlock of events) {
-            const eventName = eventBlock
-              .split("\n")
-              .find((line) => line.startsWith("event:"))
-              ?.replace("event:", "")
-              .trim();
-            const dataLine = eventBlock.split("\n").find((line) => line.startsWith("data:"));
-
-            if (!dataLine) {
-              continue;
-            }
-
-            const payload = JSON.parse(dataLine.replace("data:", "").trim());
-
-            if (eventName === "complete" && payload.text) {
-              typeAdvice(payload.text);
-            }
-
-            if (eventName === "done") {
-              setState((current) => ({
-                ...current,
-                isStreaming: false,
-              }));
-            }
-
-            if (eventName === "error") {
-              throw new Error(payload.message || "AI advice failed.");
-            }
-          }
-        }
-      })
-      .catch((error) => {
-        if (controller.signal.aborted) {
-          return;
-        }
-
-        setState({
-          advice: "",
+          advice: resetConversation ? response.data.response : current.advice || response.data.response,
           isStreaming: false,
-          error: error.message || "AI advice failed.",
-        });
+          error: null,
+          conversationId: response.data.conversationId,
+          messages: nextMessages,
+          currentMessage: null,
+          suggestedFollowUps: response.data.suggestedFollowUps || [],
+        };
       });
+    } catch (error) {
+      if (activeRequestRef.current !== requestId) {
+        return;
+      }
 
-    return () => {
-      controller.abort();
-      stopTyping();
+      const status = error.response?.status;
+      const message =
+        status === 429
+          ? "طلبات الذكاء الاصطناعي كثيرة حاليا، انتظر قليلا ثم حاول مجددا."
+          : error.code === "ECONNABORTED"
+            ? "انتهت مهلة الاتصال، حاول مرة أخرى."
+            : error.response?.data?.error || "تعذر إكمال الاستشارة حاليا.";
+
+      setState((current) => ({
+        ...current,
+        isStreaming: false,
+        error: message,
+        currentMessage: null,
+      }));
+    }
+  };
+
+  const requestAdvice = async () => {
+    if (!result) {
+      return;
+    }
+
+    activeRequestRef.current += 1;
+    const requestId = activeRequestRef.current;
+
+    setState({
+      ...INITIAL_STATE,
+      hasRequested: true,
+      verdictLoading: true,
+      isStreaming: true,
+      currentMessage: {
+        role: "assistant",
+        content: "",
+        timestamp: Date.now(),
+      },
+    });
+
+    await Promise.allSettled([
+      requestBriefVerdict(requestId),
+      requestDetailedAnalysis({
+        requestId,
+        baseState: {
+          advice: "",
+          conversationId: null,
+          messages: [],
+        },
+        resetConversation: true,
+      }),
+    ]);
+  };
+
+  const askFollowUp = async (userQuestion) => {
+    if (!result || !userQuestion.trim() || state.isStreaming) {
+      return;
+    }
+
+    activeRequestRef.current += 1;
+    const requestId = activeRequestRef.current;
+    const snapshot = {
+      advice: state.advice,
+      conversationId: state.conversationId,
+      messages: state.messages,
     };
-  }, [result, retryIndex]);
 
-  const retry = () => {
-    setState(INITIAL_STATE);
-    setRetryIndex((current) => current + 1);
+    await requestDetailedAnalysis({
+      requestId,
+      userQuestion: userQuestion.trim(),
+      baseState: snapshot,
+      resetConversation: false,
+    });
+  };
+
+  const clearConversation = async () => {
+    if (!result) {
+      return;
+    }
+
+    await requestAdvice();
   };
 
   return {
     ...state,
-    retry,
+    requestAdvice,
+    retry: requestAdvice,
+    askFollowUp,
+    clearConversation,
   };
 }

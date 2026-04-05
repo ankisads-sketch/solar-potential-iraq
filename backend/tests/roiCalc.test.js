@@ -16,6 +16,8 @@ describe("calcROI", () => {
 
     expect(result.paybackYears).toBeLessThanOrEqual(4);
     expect(result.annualSavingsUSD).toBeCloseTo(1952.4, 1);
+    expect(result.investmentScore.score).toBeGreaterThanOrEqual(80);
+    expect(result.investmentScore.rating).toBe("excellent");
     expect(result.monthlyBreakdown).toHaveLength(300);
     expect(result.yearlyProjection).toHaveLength(25);
   });
@@ -31,6 +33,8 @@ describe("calcROI", () => {
 
     expect(result.paybackYears).toBeNull();
     expect(result.paybackYear).toBeNull();
+    expect(result.investmentScore.score).toBe(0);
+    expect(result.investmentScore.rating).toBe("poor");
   });
 
   it("applies degradation and discounting to long-term outputs", () => {
@@ -46,6 +50,7 @@ describe("calcROI", () => {
 
     expect(result.lifetime25SavingsUSD).toBeGreaterThan(result.annualSavingsUSD * 20);
     expect(result.npv25USD).toBeGreaterThan(0);
+    expect(result.investmentScore.components.npv).toBeGreaterThan(0);
   });
 
   it("reflects monthly savings progression", () => {
@@ -73,6 +78,21 @@ describe("calcROI", () => {
 
     expect(result.yearlyProjection[0].systemCostUSD).toBe(4200);
     expect(result.paybackYear).toBeGreaterThanOrEqual(1);
+  });
+
+  it("penalizes weak economics even when some production exists", () => {
+    const result = calcROI({
+      acAnnualKwh: 4500,
+      acMonthlyKwh: new Array(12).fill(375),
+      systemCostUSD: 12000,
+      electricityRateUSD: 0.03,
+      generatorSavingsUSD: 240,
+    });
+
+    expect(result.paybackYears).toBeGreaterThan(20);
+    expect(result.npv25USD).toBeLessThan(0);
+    expect(result.investmentScore.score).toBeLessThan(35);
+    expect(result.investmentScore.cautions.length).toBeGreaterThan(0);
   });
 });
 

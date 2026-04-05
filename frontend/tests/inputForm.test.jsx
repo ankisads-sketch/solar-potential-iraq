@@ -19,7 +19,7 @@ describe("InputForm", () => {
       />,
     );
 
-    await user.click(screen.getByRole("button", { name: /calculate solar potential/i }));
+    await user.click(screen.getByRole("button", { name: /احسب الجدوى الشمسية/i }));
 
     expect(onSubmit).toHaveBeenCalledTimes(1);
     expect(onSubmit.mock.calls[0][0].address).toBe("Baghdad, Iraq");

@@ -3,6 +3,99 @@ const DEFAULT_DISCOUNT_RATE = 5;
 const YEARS = 25;
 
 const roundCurrency = (value) => Number(value.toFixed(2));
+const clamp = (value, min, max) => Math.min(Math.max(value, min), max);
+
+function normalizeLinear(value, min, max) {
+  if (!Number.isFinite(value)) {
+    return 0;
+  }
+
+  if (max <= min) {
+    return value >= max ? 1 : 0;
+  }
+
+  return clamp((value - min) / (max - min), 0, 1);
+}
+
+function buildInvestmentScore({
+  systemCostUSD,
+  annualSavingsUSD,
+  paybackYears,
+  lifetime25Savings,
+  npv25,
+}) {
+  const annualReturnRatio = systemCostUSD > 0 ? annualSavingsUSD / systemCostUSD : 0;
+  const lifetimeSavingsMultiple = systemCostUSD > 0 ? lifetime25Savings / systemCostUSD : 0;
+  const npvRatio = systemCostUSD > 0 ? npv25 / systemCostUSD : 0;
+
+  const paybackComponent =
+    paybackYears === null ? 0 : (1 - normalizeLinear(paybackYears, 3, 12)) * 35;
+  const annualReturnComponent = normalizeLinear(annualReturnRatio, 0.08, 0.35) * 25;
+  const lifetimeValueComponent = normalizeLinear(lifetimeSavingsMultiple, 2, 7) * 20;
+  const npvComponent = normalizeLinear(npvRatio, 0, 2) * 20;
+
+  const score = Math.round(
+    clamp(paybackComponent + annualReturnComponent + lifetimeValueComponent + npvComponent, 0, 100),
+  );
+
+  let rating = "poor";
+  let verdict = "Investment case is weak";
+
+  if (score >= 85) {
+    rating = "excellent";
+    verdict = "Excellent investment case";
+  } else if (score >= 70) {
+    rating = "very_good";
+    verdict = "Very good investment case";
+  } else if (score >= 55) {
+    rating = "good";
+    verdict = "Good investment case with some caveats";
+  } else if (score >= 40) {
+    rating = "fair";
+    verdict = "Borderline investment case";
+  }
+
+  const strengths = [];
+  const cautions = [];
+
+  if (paybackYears !== null && paybackYears <= 5) {
+    strengths.push("fast payback");
+  } else if (paybackYears === null || paybackYears > 10) {
+    cautions.push("slow cost recovery");
+  }
+
+  if (annualReturnRatio >= 0.25) {
+    strengths.push("strong first-year return");
+  } else if (annualReturnRatio < 0.12) {
+    cautions.push("limited first-year savings versus cost");
+  }
+
+  if (npv25 > 0) {
+    strengths.push("positive 25-year net value");
+  } else {
+    cautions.push("negative 25-year net value");
+  }
+
+  if (lifetimeSavingsMultiple >= 5) {
+    strengths.push("high long-term savings multiple");
+  } else if (lifetimeSavingsMultiple < 2.5) {
+    cautions.push("modest long-term savings multiple");
+  }
+
+  return {
+    score,
+    rating,
+    verdict,
+    components: {
+      payback: Math.round(paybackComponent),
+      annualReturn: Math.round(annualReturnComponent),
+      lifetimeValue: Math.round(lifetimeValueComponent),
+      npv: Math.round(npvComponent),
+    },
+    strengths,
+    cautions,
+  };
+}
 
 export function buildMonthlyBreakdown({
   acMonthlyKwh,
@@ -104,6 +197,14 @@ export function calcROI({
     years: YEARS,
   });
 
+  const investmentScore = buildInvestmentScore({
+    systemCostUSD,
+    annualSavingsUSD,
+    paybackYears,
+    lifetime25Savings,
+    npv25,
+  });
+
   return {
     systemCostUSD: roundCurrency(systemCostUSD),
     annualSavingsUSD: roundCurrency(annualSavingsUSD),
@@ -114,6 +215,7 @@ export function calcROI({
     paybackYear,
     lifetime25SavingsUSD: roundCurrency(lifetime25Savings),
     npv25USD: roundCurrency(npv25),
+    investmentScore,
     monthlyBreakdown,
     yearlyProjection: projection,
   };
