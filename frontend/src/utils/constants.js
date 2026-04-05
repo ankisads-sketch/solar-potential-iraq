@@ -11,6 +11,6 @@ export const BAGHDAD_DEFAULTS = {
   discountRate: 5,
 };
 
-export const IRAQ_RATE_HINT = "Baghdad households often recover the investment faster because diesel generator spending is displaced alongside the official grid bill.";
+export const IRAQ_RATE_HINT = "في العراق، التوفير الحقيقي لا يأتي من الشبكة فقط، بل أيضاً من تقليل ساعات تشغيل المولدة وكلفة الوقود أو الاشتراك.";
 
 export const USD_TO_IQD = 1310;

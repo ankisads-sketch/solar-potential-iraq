@@ -5,8 +5,8 @@ Solar Potential IRAQ is a full-stack web application that helps Iraqi homeowners
 ## Stack
 
 - Frontend: React 18, Vite, Tailwind CSS v3, Recharts
-- Backend: Node.js 20+, Express 4, Axios, Anthropic SDK
-- APIs: OpenStreetMap Nominatim, NREL PVWatts v8, Anthropic Claude
+- Backend: Node.js 20+, Express 4, Axios, Google Gen AI SDK
+- APIs: OpenStreetMap Nominatim, NREL PVWatts v8, Google AI Studio Gemini
 - Testing: Vitest, React Testing Library, Playwright
 
 ## Project Structure
@@ -23,8 +23,8 @@ Create [`/backend/.env`](C:/Users/user/Desktop/codex%20projects/solar%20system/b
 
 - `PORT` API port, defaults to `3001`
 - `NREL_API_KEY` required for PVWatts requests
-- `ANTHROPIC_API_KEY` required for AI adviser streaming
-- `ANTHROPIC_MODEL` optional, defaults to `claude-sonnet-4-20250514`
+- `GOOGLE_AI_API_KEY` required for AI adviser streaming
+- `GOOGLE_AI_MODEL` optional, defaults to `gemini-2.5-flash`
 - `FRONTEND_ORIGIN` optional CORS origin, defaults to `http://localhost:5173`
 
 ### Frontend

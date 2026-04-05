@@ -130,7 +130,7 @@ router.post(
     try {
       await streamAdvice({
         result: req.body.result,
-        onText: (text) => sendEvent("chunk", { text }),
+        onComplete: (text) => sendEvent("complete", { text }),
         onDone: () => sendEvent("done", { ok: true }),
       });
     } catch (error) {

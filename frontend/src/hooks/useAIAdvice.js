@@ -1,4 +1,4 @@
-import { startTransition, useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 const INITIAL_STATE = {
   advice: "",
@@ -9,6 +9,7 @@ const INITIAL_STATE = {
 export function useAIAdvice(result) {
   const [state, setState] = useState(INITIAL_STATE);
   const [retryIndex, setRetryIndex] = useState(0);
+  const typingTimerRef = useRef(null);
 
   useEffect(() => {
     if (!result) {
@@ -23,6 +24,38 @@ export function useAIAdvice(result) {
       isStreaming: true,
       error: null,
     });
+
+    const stopTyping = () => {
+      if (typingTimerRef.current) {
+        clearInterval(typingTimerRef.current);
+        typingTimerRef.current = null;
+      }
+    };
+
+    const typeAdvice = (fullText) => {
+      stopTyping();
+
+      let index = 0;
+      setState((current) => ({
+        ...current,
+        advice: "",
+        isStreaming: true,
+      }));
+
+      typingTimerRef.current = setInterval(() => {
+        index += 2;
+
+        setState((current) => ({
+          ...current,
+          advice: fullText.slice(0, index),
+          isStreaming: index < fullText.length,
+        }));
+
+        if (index >= fullText.length) {
+          stopTyping();
+        }
+      }, 12);
+    };
 
     fetch(`${import.meta.env.VITE_API_BASE_URL || ""}/api/advise`, {
       method: "POST",
@@ -65,13 +98,8 @@ export function useAIAdvice(result) {
 
             const payload = JSON.parse(dataLine.replace("data:", "").trim());
 
-            if (eventName === "chunk" && payload.text) {
-              startTransition(() => {
-                setState((current) => ({
-                  ...current,
-                  advice: `${current.advice}${payload.text}`,
-                }));
-              });
+            if (eventName === "complete" && payload.text) {
+              typeAdvice(payload.text);
             }
 
             if (eventName === "done") {
@@ -99,7 +127,10 @@ export function useAIAdvice(result) {
         });
       });
 
-    return () => controller.abort();
+    return () => {
+      controller.abort();
+      stopTyping();
+    };
   }, [result, retryIndex]);
 
   const retry = () => {

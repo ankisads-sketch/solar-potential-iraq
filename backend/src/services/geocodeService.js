@@ -38,6 +38,7 @@ export async function geocodeAddress(address) {
       displayName: result.display_name,
     };
   } catch (error) {
+    console.error("Geocode error:", error.message, error.code, error.response?.status);
     if (error instanceof HttpError) {
       throw error;
     }

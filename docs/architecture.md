@@ -5,7 +5,7 @@
 - `POST /api/geocode` resolves an address to latitude and longitude using Nominatim.
 - `POST /api/solar` validates solar system assumptions and proxies PVWatts v8.
 - `POST /api/calculate` geocodes when needed, fetches solar production, and calculates ROI.
-- `POST /api/advise` streams a Claude recommendation over Server-Sent Events.
+- `POST /api/advise` streams a Gemini recommendation over Server-Sent Events.
 
 ## Frontend
 

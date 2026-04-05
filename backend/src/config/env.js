@@ -5,7 +5,7 @@ dotenv.config();
 export const env = {
   port: Number(process.env.PORT || 3001),
   nrelApiKey: process.env.NREL_API_KEY || "",
-  anthropicApiKey: process.env.ANTHROPIC_API_KEY || "",
-  anthropicModel: process.env.ANTHROPIC_MODEL || "claude-sonnet-4-20250514",
+  googleAiApiKey: process.env.GOOGLE_AI_API_KEY || "",
+  googleAiModel: process.env.GOOGLE_AI_MODEL || "gemini-1.5-flash",
   frontendOrigin: process.env.FRONTEND_ORIGIN || "",
 };

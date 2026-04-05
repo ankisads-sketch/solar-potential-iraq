@@ -19,10 +19,11 @@ export default function SavingsChart({ monthlyBreakdown, currency }) {
   }));
 
   return (
-    <section className="rounded-[2rem] border border-white/10 bg-ink-900/70 p-5 shadow-glow">
+    <section dir="rtl" className="rounded-[2rem] border border-white/10 bg-ink-900/70 p-5 text-right shadow-glow">
       <div className="mb-5">
-        <p className="text-xs uppercase tracking-[0.3em] text-amber-400">Monthly Outlook</p>
-        <h3 className="mt-2 font-display text-3xl text-white">Bill reduction through the first year</h3>
+        <p className="text-xs tracking-[0.16em] text-amber-400">التوفير الشهري</p>
+        <h3 className="mt-2 font-display text-3xl text-white">كيف يتغير الوفر خلال أول سنة</h3>
+        <p className="mt-2 text-sm text-mist-200">الأعمدة تمثل التوفير الشهري، والخط يمثل التوفير التراكمي منذ بداية الاستثمار.</p>
       </div>
       <div className="h-[320px] w-full">
         <ResponsiveContainer>
@@ -40,10 +41,10 @@ export default function SavingsChart({ monthlyBreakdown, currency }) {
               }}
               formatter={(value, name) => [
                 formatCurrency(value, currency),
-                name === "cumulativeUSD" ? "Cumulative" : "Monthly",
+                name === "cumulativeUSD" ? "التوفير التراكمي" : "التوفير الشهري",
               ]}
             />
-            <Legend />
+            <Legend formatter={(value) => (value === "Monthly Savings" ? "التوفير الشهري" : "التوفير التراكمي")} />
             <Bar dataKey="savingsUSD" fill="#f59e0b" radius={[12, 12, 0, 0]} name="Monthly Savings" />
             <Line
               yAxisId="right"
